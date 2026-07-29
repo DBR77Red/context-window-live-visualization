@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Never commit local Claude Code state or settings — they contain machine paths,
+# project names and session transcripts.
+.claude/
+settings.json
+settings.local.json
