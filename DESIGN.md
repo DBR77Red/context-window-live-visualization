@@ -10,8 +10,14 @@ folder and git branch — with colors that follow the active theme.
 
 Claude Code's native **status line** feature (`statusLine` in `settings.json`), not a
 skill — skills run on demand and cannot render persistently. Claude Code pipes session
-JSON to the configured command on stdin every time the display updates (throttled to
-roughly 300ms) and renders whatever the command prints to stdout.
+JSON to the configured command on stdin and renders whatever the command prints to stdout.
+
+The command runs on **session-state changes** — a new message, a permission-mode or
+vim-mode change — debounced by 300ms, plus once on mount. It is not a timer, and the
+`statusLine` settings block exposes no refresh interval (only `type`, `command` and
+`padding`), so an idle session keeps the last rendered values until the next turn. Nothing
+these meters show moves while idle, so that is the right trade — but it does mean every run
+sits on the display path, and a slow one is felt.
 
 ## Output
 
@@ -29,7 +35,8 @@ CLI's own chrome, not as decoration.
 | Segment | Field | Absent/null behavior |
 |---|---|---|
 | Session name | `session_name` (set via `/rename`) | dim `unnamed — /rename` hint |
-| Session pill color | last `{"type":"agent-color"}` line in `transcript_path` (written by `/color`), rendered via the theme palette; `theme` read from `settings.json` | cyan — same default as the native pill |
+| Session pill color | last `{"type":"agent-color"}` line in `transcript_path` (written by `/color`), rendered via the theme palette | cyan — same default as the native pill |
+| Theme | managed settings → CLI global config (`$CLAUDE_CONFIG_DIR/.config.json`, `~/.claude.json`) → project → user `settings.json`, first hit wins | `dark` (also for `auto`, custom and unknown themes) |
 | Model | `model.display_name` | `Claude` |
 | Folder | `workspace.current_dir` | omitted |
 | Git branch | parsed from `.git/HEAD` (follows worktree `gitdir:` pointers; no git process) | omitted |
@@ -55,18 +62,31 @@ CLI's own chrome, not as decoration.
   rg -a -o 'red_FOR_SUBAGENTS_ONLY:"[^"]+".{0,320}' <path-to-claude-binary>
   ```
 
-- **Reset times:** 5-hour window renders as local `HH:mm`; weekly renders as a weekday
-  name. A percentage without a horizon is not actionable.
+- **Reset times:** 5-hour window renders as local `HH:mm`. A percentage without a horizon
+  is not actionable. The weekly window renders as a weekday name, except at the two edges
+  where a weekday is ambiguous: a reset later *today* shows `HH:mm`, and one a full seven
+  days out — which lands on today's weekday and would read as "today" — shows `Tue 9/15`.
 - **Width:** read the `COLUMNS` env var (provided by Claude Code 2.1.153 and later) and
-  truncate the session name first, with `…`, if line 1 would otherwise wrap.
+  degrade until the row fits, rather than letting it wrap onto a third line. Line 1
+  truncates the session name first (with `…`, down to 6 characters), then drops the branch,
+  the folder and finally the model. Line 2 drops the `(resets …)` parentheticals, then the
+  weekly and 5-hour windows. The context bar is the floor: below ~22 columns it is printed
+  as-is.
+- **Transcript reads are incremental.** The `/color` entry is written once, wherever in the
+  session it was run, so it cannot simply be read off the tail — but re-reading a
+  tens-of-MB transcript on every refresh is O(size) per message. The scan resumes from the
+  byte offset and color recorded in a temp-dir cache file, re-reading a 1 KB overlap so an
+  entry split by the previous scan is still matched, and starts over if the transcript
+  shrank.
 - **Never blank.** A top-level try/catch prints a minimal fallback line, so a bad payload
   or a missing field degrades to `Claude` rather than to a stack trace or an empty bar.
 - **No subprocesses.** The branch comes from reading `.git/HEAD` directly rather than
-  shelling out to git. At a refresh every ~300ms, spawning a process is the difference
-  between an instant status line and a laggy one.
+  shelling out to git. On a line that re-renders after every message, spawning a process is
+  the difference between an instant status line and a laggy one.
 
 ## Testing
 
 Pipe mock payloads to the script and inspect the output — see the README for the command.
 Cover: a full payload · no `rate_limits` · null context and no session name · a
-non-git directory. Then restart Claude Code (or open a new tab) to see it live.
+non-git directory · `COLUMNS=40` and `COLUMNS=24` for the narrow-terminal ladder. Then
+restart Claude Code (or open a new tab) to see it live.
