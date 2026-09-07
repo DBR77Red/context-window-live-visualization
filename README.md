@@ -55,12 +55,26 @@ forward slashes work fine inside the JSON string.
 ## How it works
 
 Claude Code pipes a JSON payload describing the current session to the configured command
-on stdin, roughly every 300ms, and renders whatever it prints. This script reads that
-payload, formats two lines, and writes them to stdout. That's the whole contract.
+on stdin and renders whatever it prints. This script reads that payload, formats two lines,
+and writes them to stdout. That's the whole contract.
 
-Two deliberate constraints keep it instant at that refresh rate: it spawns **no
-subprocesses** (the git branch comes from reading `.git/HEAD` directly, worktree pointers
-included), and it does **no network calls**.
+The command is **event-driven, not polled**: Claude Code re-runs it when the session state
+changes (a new message, a permission-mode or vim-mode change), debounced by 300ms, plus
+once when the status line first mounts. There is no refresh-interval setting — the
+`statusLine` block accepts only `type`, `command` and `padding` — so while a session sits
+idle the numbers stay at their last values and catch up on the next turn. That is fine for
+these meters: nothing they show moves without a message.
+
+Three deliberate constraints keep each run cheap, because a slow command delays the whole
+line: it spawns **no subprocesses** (the git branch comes from reading `.git/HEAD` directly,
+worktree pointers included), it does **no network calls**, and it never re-reads the whole
+transcript — the `/color` scan is incremental, resuming from a small cache file in the
+system temp directory (`claude-statusline-color-<session>.json`).
+
+Narrow terminals are handled rather than wrapped: the script reads `COLUMNS` and shortens
+line 1 (session name first, then the branch, folder and model) and line 2 (the reset times,
+then the rate-limit windows) until the row fits. Below about 22 columns the context bar
+alone no longer fits and is printed as-is.
 
 If anything goes wrong — a malformed payload, a missing field, an unreadable transcript —
 a top-level catch prints a minimal fallback line. The status line never goes blank and
@@ -91,12 +105,17 @@ echo '{
 ```
 
 Worth covering: a full payload, one with no `rate_limits`, one with null context and no
-session name, and a run from a non-git directory.
+session name, and a run from a non-git directory. Set `COLUMNS=40` on any of them to
+exercise the narrow-terminal path.
 
 ## Customizing
 
 - **Colors** — `SESSION_PALETTES` near the top maps each Claude Code theme to its eight
-  pill colors. The active theme is read from your `settings.json`.
+  pill colors. The active theme is resolved from the sources Claude Code itself honors,
+  highest precedence first: managed settings, the CLI's global config (`~/.claude.json`, or
+  `$CLAUDE_CONFIG_DIR/.config.json` when present — this is what `/theme` writes), then
+  project and user `settings.json`. A theme with no palette here (a custom one, or one a
+  newer CLI adds) falls back to `dark`.
 - **Bar width** — the `10` in `filled`/`"░".repeat(10 - filled)` inside `main()`.
 - **Layout** — `line1` and `line2` are assembled at the bottom of `main()` from small
   segment helpers; reorder or drop segments there.
