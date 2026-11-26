@@ -4,7 +4,7 @@
 
 A persistent two-line display at the bottom of every Claude Code session showing
 context window usage, 5-hour session limit, weekly limit, conversation name, model,
-folder and git branch — with colors that follow the active theme.
+effort level, folder and git branch — with colors that follow the active theme.
 
 ## Mechanism
 
@@ -16,7 +16,7 @@ roughly 300ms) and renders whatever the command prints to stdout.
 ## Output
 
 ```
-[ my-session ]  |  Opus 5  |  my-project (feat/some-branch)
+[ my-session ]  |  Opus 5 xhigh  |  my-project (feat/some-branch)
 [▓▓▓▓░░░░░░] [ 38% ] ctx  |  5h [ 23% ] (resets 17:00)  |  wk [ 41% ] (resets Tue)
 ```
 
@@ -31,6 +31,7 @@ CLI's own chrome, not as decoration.
 | Session name | `session_name` (set via `/rename`) | dim `unnamed — /rename` hint |
 | Session pill color | last `{"type":"agent-color"}` line in `transcript_path` (written by `/color`), rendered via the theme palette; `theme` read from `settings.json` | cyan — same default as the native pill |
 | Model | `model.display_name` | `Claude` |
+| Effort level | `effort.level` — the reasoning effort set for the session (`low`, `medium`, `high`, `xhigh`, `max`); a change shows on the next refresh | omitted — the payload carries no `effort` for a model without the effort parameter |
 | Folder | `workspace.current_dir` | omitted |
 | Git branch | parsed from `.git/HEAD` (follows worktree `gitdir:` pointers; no git process) | omitted |
 | Context | `context_window.used_percentage` | `0%` |
@@ -40,7 +41,8 @@ CLI's own chrome, not as decoration.
 ## Rules
 
 - **One color for everything.** The session's `/color` tints the name pill, the context
-  bar, and all three percentage badges alike. There is deliberately *no* severity
+  bar, the effort level's text (beside the bold model name, with no badge of its own),
+  and all three percentage badges alike. There is deliberately *no* severity
   coloring — a bar that turns red at 80% trains you to read color instead of the number,
   and it collides with the pill color. Everything follows `/color`, always. Colors
   resolve through the active theme's palette; no raw ANSI except dim/bold.
@@ -68,5 +70,5 @@ CLI's own chrome, not as decoration.
 ## Testing
 
 Pipe mock payloads to the script and inspect the output — see the README for the command.
-Cover: a full payload · no `rate_limits` · null context and no session name · a
-non-git directory. Then restart Claude Code (or open a new tab) to see it live.
+Cover: a full payload · no `rate_limits` · no `effort` · null context and no session
+name · a non-git directory. Then restart Claude Code (or open a new tab) to see it live.

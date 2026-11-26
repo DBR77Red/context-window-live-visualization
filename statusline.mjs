@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Global Claude Code status line — two lines:
-//   [ session-name ]  |  Model  |  folder (branch)
+//   [ session-name ]  |  Model effort  |  folder (branch)
 //   [▓▓▓▓░░░░░░] [ 38% ] ctx  |  5h [ 23% ] (resets 17:00)  |  wk [ 41% ] (resets Tue)
 // Every color comes from Claude Code's own theme palette (read from settings.json),
 // so the pill matches the native /color pill exactly and the severity badges use the
@@ -181,15 +181,22 @@ function main() {
   // coloring — see DESIGN.md.
   const pill = sessionPillColor(data, pal);
 
-  // ---- line 1: session name | model | folder (branch)
+  // ---- line 1: session name | model effort | folder (branch)
   const model = data.model?.display_name || "Claude";
+  // The reasoning effort set for the session, in the session color. Claude Code
+  // leaves the field out for a model with no effort parameter, and then the model
+  // name stands alone.
+  const effort =
+    typeof data.effort?.level === "string" ? data.effort.level : "";
+  const modelSeg =
+    paint("1", model) + (effort ? " " + paint(toFg(pill), effort) : "");
   const cwd = data.workspace?.current_dir || data.cwd || "";
   const branch = cwd ? gitBranch(cwd) : null;
   const dirSeg = cwd
     ? basename(cwd) + (branch ? ` ${dim(`(${branch})`)}` : "")
     : "";
 
-  const tail = [paint("1", model), dirSeg].filter(Boolean).join(sep);
+  const tail = [modelSeg, dirSeg].filter(Boolean).join(sep);
   // Badge padding takes 2 cells; leave the rest of the row to name + tail
   const nameBudget = cols - 2 - strip(sep + tail).length;
   let nameSeg;

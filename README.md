@@ -5,11 +5,12 @@ your context window, 5-hour limit and weekly limit visible at all times — so y
 you're at 90% *before* a compaction interrupts your work, not after.
 
 ```
-[ my-session ]  |  Opus 5  |  my-project (feat/some-branch)
+[ my-session ]  |  Opus 5 xhigh  |  my-project (feat/some-branch)
 [▓▓▓▓░░░░░░] [ 38% ] ctx  |  5h [ 23% ] (resets 17:00)  |  wk [ 41% ] (resets Tue)
 ```
 
-**Line 1** — session name (`/rename`), model, working folder and git branch.
+**Line 1** — session name (`/rename`), model and its effort level, working folder and git
+branch.
 **Line 2** — context window as a 10-block bar plus a percentage, then both rate-limit
 windows with the time each one resets.
 
@@ -81,6 +82,7 @@ Pipe a mock payload straight into the script:
 echo '{
   "session_name": "my-session",
   "model": { "display_name": "Opus 5" },
+  "effort": { "level": "xhigh" },
   "workspace": { "current_dir": "/path/to/a/repo" },
   "context_window": { "used_percentage": 38 },
   "rate_limits": {
@@ -90,8 +92,8 @@ echo '{
 }' | node statusline.mjs
 ```
 
-Worth covering: a full payload, one with no `rate_limits`, one with null context and no
-session name, and a run from a non-git directory.
+Worth covering: a full payload, one with no `rate_limits`, one with no `effort`, one with
+null context and no session name, and a run from a non-git directory.
 
 ## Customizing
 
